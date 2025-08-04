@@ -1,0 +1,127 @@
+# 🏋️ WHOOP + Workout Portfolio: Full Database Schema
+
+This schema supports integration of WHOOP biometric data (strain, recovery, heart rate zones) with a user-defined workout tracking system, including per-exercise set-level strain scoring.
+
+---
+
+## 🔹 WHOOP Schema
+
+### 🧑‍💼 `users`
+```sql
+CREATE TABLE users (
+    id UUID PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    dob DATE,
+    gender TEXT,
+    height_cm INTEGER,
+    weight_kg FLOAT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 📊 `strain_logs`
+```sql
+CREATE TABLE strain_logs (
+    id UUID PRIMARY KEY,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    date DATE NOT NULL,
+    strain_score FLOAT NOT NULL,
+    avg_hr INTEGER,
+    max_hr INTEGER,
+    kilojoules FLOAT,
+    activity_type TEXT,
+    start_time TIMESTAMP,
+    end_time TIMESTAMP
+);
+```
+
+### ❤️ `heart_rate_zones`
+```sql
+CREATE TABLE heart_rate_zones (
+    id UUID PRIMARY KEY,
+    strain_id UUID REFERENCES strain_logs(id) ON DELETE CASCADE,
+    zone_1 FLOAT DEFAULT 0.0,
+    zone_2 FLOAT DEFAULT 0.0,
+    zone_3 FLOAT DEFAULT 0.0,
+    zone_4 FLOAT DEFAULT 0.0,
+    zone_5 FLOAT DEFAULT 0.0
+);
+```
+
+### 💚 `recovery_logs`
+```sql
+CREATE TABLE recovery_logs (
+    id UUID PRIMARY KEY,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    date DATE NOT NULL,
+    recovery_score INTEGER,
+    hrv_ms FLOAT,
+    rhr_bpm FLOAT,
+    skin_temp_dev FLOAT
+);
+```
+
+---
+
+## 🔸 Workout Portfolio Schema
+
+### 📆 `workouts`
+```sql
+CREATE TABLE workouts (
+    id UUID PRIMARY KEY,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    timestamp TIMESTAMP NOT NULL,
+    notes TEXT
+);
+```
+
+### 🧠 `exercises`
+```sql
+CREATE TABLE exercises (
+    id UUID PRIMARY KEY,
+    name TEXT NOT NULL,
+    muscle_group TEXT
+);
+```
+
+### 🔗 `workout_exercises`
+```sql
+CREATE TABLE workout_exercises (
+    id UUID PRIMARY KEY,
+    workout_id UUID REFERENCES workouts(id) ON DELETE CASCADE,
+    exercise_id UUID REFERENCES exercises(id),
+    "order" INTEGER
+);
+```
+
+### 🧱 `sets`
+```sql
+CREATE TABLE sets (
+    id UUID PRIMARY KEY,
+    workout_exercise_id UUID REFERENCES workout_exercises(id) ON DELETE CASCADE,
+    set_number INTEGER NOT NULL,
+    reps INTEGER NOT NULL,
+    weight_kg FLOAT NOT NULL,
+    effort_rating INTEGER NOT NULL,
+    strain_score FLOAT GENERATED ALWAYS AS (reps * effort_rating) STORED
+);
+```
+
+---
+
+## 🛠 Optional Indexes & Constraints
+```sql
+-- Performance Indexes
+CREATE INDEX idx_strain_user_date ON strain_logs(user_id, date);
+CREATE INDEX idx_recovery_user_date ON recovery_logs(user_id, date);
+
+-- Set Uniqueness
+CREATE UNIQUE INDEX idx_unique_set ON sets(workout_exercise_id, set_number);
+```
+
+---
+
+## ✅ Notes
+- `strain_score` in `sets` is computed using `reps * effort_rating`
+- WHOOP logs can be joined to workouts by `user_id` and `date` to compare internal strain with WHOOP’s cardiovascular strain
+- This schema enables full hypertrophy tracking with precision and recovery context
